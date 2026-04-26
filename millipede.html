@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>MILLIPEDE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #header {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px 6px;
+    color: #39ff14;
+    font-size: 9px;
+    text-shadow: 0 0 8px #39ff14;
+  }
+
+  #title {
+    font-size: 13px;
+    color: #ff6b35;
+    text-shadow: 0 0 12px #ff6b35;
+    letter-spacing: 2px;
+  }
+
+  canvas {
+    display: block;
+    border: 2px solid #222;
+    background: #050510;
+    touch-action: none;
+  }
+
+  #controls {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    gap: 10px;
+  }
+
+  #dpad {
+    display: grid;
+    grid-template-columns: 40px 40px 40px;
+    grid-template-rows: 40px 40px 40px;
+    gap: 3px;
+  }
+
+  .dpad-btn {
+    background: #1a1a2e;
+    border: 1px solid #39ff14;
+    border-radius: 6px;
+    color: #39ff14;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 0.1s;
+    box-shadow: 0 0 6px #39ff1440;
+  }
+
+  .dpad-btn:active, .dpad-btn.pressed {
+    background: #39ff1430;
+    box-shadow: 0 0 14px #39ff14;
+  }
+
+  .dpad-empty { visibility: hidden; }
+
+  #fire-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ff6b35, #c0392b);
+    border: 3px solid #ff6b35;
+    color: white;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: 0 0 20px #ff6b3560, 0 4px 10px rgba(0,0,0,0.5);
+    transition: transform 0.05s, box-shadow 0.05s;
+    letter-spacing: 1px;
+  }
+
+  #fire-btn:active, #fire-btn.pressed {
+    transform: scale(0.92);
+    box-shadow: 0 0 30px #ff6b35, 0 2px 6px rgba(0,0,0,0.5);
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5,5,16,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    z-index: 10;
+  }
+
+  #overlay h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 20px;
+    color: #ff6b35;
+    text-shadow: 0 0 20px #ff6b35;
+    letter-spacing: 3px;
+    text-align: center;
+  }
+
+  #overlay p {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: #39ff14;
+    text-align: center;
+    line-height: 1.8;
+    text-shadow: 0 0 6px #39ff14;
+    max-width: 280px;
+  }
+
+  #start-btn {
+    margin-top: 10px;
+    padding: 14px 28px;
+    background: transparent;
+    border: 2px solid #39ff14;
+    color: #39ff14;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    box-shadow: 0 0 16px #39ff1450;
+    transition: all 0.15s;
+  }
+
+  #start-btn:hover, #start-btn:active {
+    background: #39ff1420;
+    box-shadow: 0 0 28px #39ff14;
+  }
+
+  .score-flash {
+    position: absolute;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: #ffe66d;
+    text-shadow: 0 0 8px #ffe66d;
+    pointer-events: none;
+    animation: floatUp 0.9s ease-out forwards;
+  }
+
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-40px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="title">MILLIPEDE</div>
+  <div>SCORE: <span id="score-display">0</span></div>
+  <div>LIVES: <span id="lives-display">3</span></div>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="controls">
+  <div id="dpad">
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-up">▲</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-left">◀</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-right">▶</div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" id="btn-down">▼</div>
+    <div class="dpad-empty"></div>
+  </div>
+  <button id="fire-btn">FIRE</button>
+</div>
+
+<div id="overlay">
+  <h1>MILLIPEDE</h1>
+  <p>Shoot the millipede<br>as it winds through<br>the mushroom field!<br><br>Watch out for spiders!</p>
+  <button id="start-btn">▶ START</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+// Sizing
+function resize() {
+  const W = Math.min(window.innerWidth, 420);
+  const avail = window.innerHeight - 180;
+  const size = Math.min(W, avail);
+  canvas.width = size;
+  canvas.height = size;
+}
+resize();
+
+const CELL = () => Math.floor(canvas.width / 20);
+const COLS = 20;
+const ROWS = () => Math.floor(canvas.height / CELL());
+
+// Game state
+let state, score, lives, gameRunning, animFrame;
+let keys = {};
+
+// --- ENTITIES ---
+function makePlayer() {
+  return {
+    x: canvas.width / 2,
+    y: canvas.height - CELL() * 1.5,
+    speed: CELL() * 0.18,
+    w: CELL() * 0.85,
+    h: CELL() * 0.85,
+  };
+}
+
+function makeMilli(level) {
+  const segs = Math.min(8 + level * 2, 20);
+  const seg = [];
+  for (let i = 0; i < segs; i++) {
+    seg.push({ x: i, y: 0, dir: 1 });
+  }
+  return { segments: seg, speed: 0.4 + level * 0.08 };
+}
+
+function makeMushrooms() {
+  const shrooms = [];
+  const rows = ROWS();
+  const safeRows = 3;
+  for (let i = 0; i < 40; i++) {
+    const col = Math.floor(Math.random() * COLS);
+    const row = safeRows + Math.floor(Math.random() * (rows - safeRows - 3));
+    if (!shrooms.find(s => s.col === col && s.row === row)) {
+      shrooms.push({ col, row, hp: 4 });
+    }
+  }
+  return shrooms;
+}
+
+function initGame(level = 1) {
+  score = score || 0;
+  lives = lives !== undefined ? lives : 3;
+  state = {
+    level,
+    player: makePlayer(),
+    bullets: [],
+    millis: [makeMilli(level)],
+    mushrooms: makeMushrooms(),
+    spiders: [],
+    spiderTimer: 0,
+    milliTimer: 0,
+    dead: false,
+    deadTimer: 0,
+    levelClear: false,
+  };
+  document.getElementById('score-display').textContent = score;
+  document.getElementById('lives-display').textContent = lives;
+}
+
+// --- DRAWING ---
+function drawShroom(col, row, hp) {
+  const c = CELL();
+  const x = col * c + c / 2;
+  const y = row * c + c / 2;
+  const r = c * 0.38;
+  const colors = ['#ff4444','#ff8800','#ffcc00','#66ff66'];
+  const col2 = colors[hp - 1] || '#66ff66';
+  ctx.beginPath();
+  ctx.arc(x, y - r * 0.2, r, Math.PI, 0);
+  ctx.closePath();
+  ctx.fillStyle = col2;
+  ctx.fill();
+  ctx.fillStyle = '#8B4513';
+  ctx.fillRect(x - r * 0.3, y - r * 0.2, r * 0.6, r * 0.7);
+  // dots
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.arc(x - r*0.3, y - r*0.5, r*0.12, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + r*0.2, y - r*0.6, r*0.1, 0, Math.PI*2); ctx.fill();
+}
+
+function drawPlayer(p) {
+  const c = CELL();
+  const x = p.x, y = p.y, w = p.w, h = p.h;
+  // body
+  ctx.fillStyle = '#39ff14';
+  ctx.shadowColor = '#39ff14';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(x, y - h / 2);
+  ctx.lineTo(x - w / 2, y + h / 2);
+  ctx.lineTo(x + w / 2, y + h / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // cannon
+  ctx.fillStyle = '#88ff44';
+  ctx.fillRect(x - w * 0.1, y - h / 2 - c * 0.2, w * 0.2, c * 0.25);
+}
+
+function drawBullet(b) {
+  ctx.fillStyle = '#ffe66d';
+  ctx.shadowColor = '#ffe66d';
+  ctx.shadowBlur = 8;
+  ctx.fillRect(b.x - 2, b.y - 6, 4, 12);
+  ctx.shadowBlur = 0;
+}
+
+function drawMilli(milli) {
+  const c = CELL();
+  milli.segments.forEach((seg, i) => {
+    const x = seg.x * c + c / 2;
+    const y = seg.y * c + c / 2;
+    const r = c * 0.42;
+    const isHead = i === 0;
+    // body
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isHead ? '#ff4488' : (i % 2 === 0 ? '#cc3366' : '#aa2255');
+    ctx.shadowColor = '#ff4488';
+    ctx.shadowBlur = isHead ? 12 : 4;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    if (isHead) {
+      // eyes
+      const eyeOff = seg.dir > 0 ? c * 0.12 : -c * 0.12;
+      ctx.fillStyle = 'white';
+      ctx.beginPath(); ctx.arc(x + eyeOff, y - c*0.1, c*0.1, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = 'black';
+      ctx.beginPath(); ctx.arc(x + eyeOff + c*0.03, y - c*0.1, c*0.05, 0, Math.PI*2); ctx.fill();
+      // antennae
+      ctx.strokeStyle = '#ff88aa';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + eyeOff * 0.5, y - r);
+      ctx.lineTo(x + eyeOff * 0.5 + seg.dir * c * 0.15, y - r - c * 0.25);
+      ctx.stroke();
+    }
+  });
+}
+
+function drawSpider(sp) {
+  const c = CELL();
+  const x = sp.x, y = sp.y;
+  const r = c * 0.35;
+  ctx.fillStyle = '#ff9900';
+  ctx.shadowColor = '#ff9900';
+  ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // legs
+  ctx.strokeStyle = '#ffbb44';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI;
+    const side = i < 2 ? 1 : -1;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r);
+    ctx.lineTo(x + Math.cos(ang) * r * 2.2, y + Math.sin(ang) * r * 1.6 * side);
+    ctx.stroke();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // starfield bg
+  ctx.fillStyle = '#050510';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // player zone line
+  const c = CELL();
+  ctx.strokeStyle = '#39ff1420';
+  ctx.setLineDash([4, 8]);
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height - c * 3);
+  ctx.lineTo(canvas.width, canvas.height - c * 3);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  state.mushrooms.forEach(s => drawShroom(s.col, s.row, s.hp));
+  state.millis.forEach(drawMilli);
+  state.spiders.forEach(drawSpider);
+  state.bullets.forEach(drawBullet);
+
+  if (!state.dead) drawPlayer(state.player);
+  else {
+    // explosion
+    const p = state.player;
+    const t = state.deadTimer;
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const dist = t * 3;
+      ctx.beginPath();
+      ctx.arc(p.x + Math.cos(ang) * dist, p.y + Math.sin(ang) * dist, 4 - t * 0.3, 0, Math.PI*2);
+      ctx.fillStyle = `hsl(${i * 30}, 100%, 60%)`;
+      ctx.fill();
+    }
+  }
+
+  // Level clear text
+  if (state.levelClear) {
+    ctx.fillStyle = '#ffe66d';
+    ctx.shadowColor = '#ffe66d';
+    ctx.shadowBlur = 20;
+    ctx.font = `${c * 0.8}px 'Press Start 2P'`;
+    ctx.textAlign = 'center';
+    ctx.fillText('LEVEL CLEAR!', canvas.width / 2, canvas.height / 2);
+    ctx.shadowBlur = 0;
+  }
+}
+
+// --- UPDATE ---
+let lastTime = 0;
+function update(ts) {
+  const dt = Math.min((ts - lastTime) / 16.67, 3);
+  lastTime = ts;
+
+  if (!gameRunning) return;
+  if (state.levelClear) {
+    state.levelClearTimer = (state.levelClearTimer || 0) + dt;
+    if (state.levelClearTimer > 90) {
+      state.level++;
+      initGame(state.level);
+    }
+    draw(); animFrame = requestAnimationFrame(update); return;
+  }
+
+  if (state.dead) {
+    state.deadTimer += dt * 0.5;
+    if (state.deadTimer > 10) {
+      lives--;
+      document.getElementById('lives-display').textContent = lives;
+      if (lives <= 0) {
+        gameOver(); return;
+      }
+      state.dead = false;
+      state.deadTimer = 0;
+      state.player = makePlayer();
+      state.bullets = [];
+    }
+    draw(); animFrame = requestAnimationFrame(update); return;
+  }
+
+  const c = CELL();
+  const p = state.player;
+  const rows = ROWS();
+  const speed = p.speed * dt;
+
+  // Player movement — keyboard or touch
+  if (keys['ArrowLeft'] || keys['left'])  p.x -= speed;
+  if (keys['ArrowRight'] || keys['right']) p.x += speed;
+  if (keys['ArrowUp'] || keys['up'])    p.y -= speed * 0.7;
+  if (keys['ArrowDown'] || keys['down'])  p.y += speed * 0.7;
+
+  // Clamp player to bottom zone
+  p.x = Math.max(c * 0.5, Math.min(canvas.width - c * 0.5, p.x));
+  p.y = Math.max(canvas.height - c * 3, Math.min(canvas.height - c * 0.6, p.y));
+
+  // Auto fire if fire held
+  if (keys['fire']) {
+    state.fireTimer = (state.fireTimer || 0) + dt;
+    if (state.fireTimer >= 8) {
+      fireBullet();
+      state.fireTimer = 0;
+    }
+  } else {
+    state.fireTimer = 8; // allow instant first shot
+  }
+
+  // Bullets
+  state.bullets = state.bullets.filter(b => b.y > -10);
+  state.bullets.forEach(b => { b.y -= 5 * dt; });
+
+  // Bullet vs mushroom
+  state.bullets.forEach(b => {
+    state.mushrooms.forEach(s => {
+      const sx = s.col * c + c / 2;
+      const sy = s.row * c + c / 2;
+      if (Math.abs(b.x - sx) < c * 0.5 && Math.abs(b.y - sy) < c * 0.5) {
+        b.y = -100;
+        s.hp--;
+        addScore(1, b.x, b.y);
+      }
+    });
+  });
+  state.mushrooms = state.mushrooms.filter(s => s.hp > 0);
+
+  // Milliped movement
+  state.milliTimer += dt;
+  if (state.milliTimer >= 6) {
+    state.milliTimer = 0;
+    state.millis.forEach(milli => moveMilli(milli, rows));
+  }
+
+  // Bullet vs millipede
+  state.bullets.forEach(b => {
+    state.millis.forEach(milli => {
+      milli.segments.forEach((seg, si) => {
+        const sx = seg.x * c + c/2;
+        const sy = seg.y * c + c/2;
+        if (Math.abs(b.x - sx) < c * 0.55 && Math.abs(b.y - sy) < c * 0.55) {
+          b.y = -100;
+          // add mushroom where seg was
+          if (!state.mushrooms.find(s => s.col === seg.x && s.row === seg.y)) {
+            state.mushrooms.push({ col: seg.x, row: seg.y, hp: 4 });
+          }
+          const pts = si === 0 ? 100 : 10;
+          addScore(pts, b.x, b.y);
+          // split
+          if (si > 0 && si < milli.segments.length - 1) {
+            const newSegs = milli.segments.splice(si + 1);
+            if (newSegs.length > 0) {
+              state.millis.push({ segments: newSegs, speed: milli.speed + 0.05 });
+            }
+          }
+          milli.segments.splice(si, 1);
+        }
+      });
+    });
+  });
+  state.millis = state.millis.filter(m => m.segments.length > 0);
+
+  // Check level clear
+  if (state.millis.length === 0) {
+    state.levelClear = true;
+    state.levelClearTimer = 0;
+  }
+
+  // Millipede reaches player zone — die
+  state.millis.forEach(milli => {
+    milli.segments.forEach(seg => {
+      if (seg.y >= rows - 3) {
+        const sx = seg.x * c + c/2;
+        const sy = seg.y * c + c/2;
+        if (Math.abs(p.x - sx) < c * 0.7 && Math.abs(p.y - sy) < c * 0.7) {
+          state.dead = true;
+        }
+      }
+    });
+  });
+
+  // Spiders
+  state.spiderTimer += dt;
+  if (state.spiderTimer > 180 && state.spiders.length < 2) {
+    state.spiderTimer = 0;
+    const side = Math.random() < 0.5 ? 0 : canvas.width;
+    state.spiders.push({
+      x: side, y: canvas.height - c * 1.5,
+      vx: side === 0 ? 2 : -2,
+      vy: (Math.random() - 0.5) * 1.5,
+      timer: 0
+    });
+  }
+  state.spiders.forEach(sp => {
+    sp.timer += dt;
+    if (sp.timer > 20) {
+      sp.timer = 0;
+      sp.vy = (Math.random() - 0.5) * 2;
+    }
+    sp.x += sp.vx * dt;
+    sp.y += sp.vy * dt;
+    sp.y = Math.max(canvas.height - c * 3, Math.min(canvas.height - c * 0.5, sp.y));
+    // spider vs player
+    if (Math.hypot(sp.x - p.x, sp.y - p.y) < c * 0.8) {
+      state.dead = true;
+    }
+    // bullet vs spider
+    state.bullets.forEach(b => {
+      if (Math.hypot(b.x - sp.x, b.y - sp.y) < c * 0.6) {
+        b.y = -100;
+        addScore(300, b.x, b.y);
+        sp.x = -999;
+      }
+    });
+  });
+  state.spiders = state.spiders.filter(sp => sp.x > -100 && sp.x < canvas.width + 100);
+
+  draw();
+  animFrame = requestAnimationFrame(update);
+}
+
+function moveMilli(milli, rows) {
+  const segs = milli.segments;
+  // Move each segment: head leads, rest follow
+  const head = segs[0];
+  const nextX = head.x + head.dir;
+
+  let hit = false;
+  // Check mushroom
+  const shroom = state.mushrooms.find(s => s.col === nextX && s.row === head.y);
+  if (nextX < 0 || nextX >= COLS || shroom) hit = true;
+
+  if (hit) {
+    // Turn: go down one row, reverse
+    const newY = head.y + 1;
+    if (newY >= rows) {
+      // wrap back to top area if escaped
+      head.y = 0;
+    } else {
+      head.y = newY;
+    }
+    head.dir *= -1;
+  } else {
+    head.x = nextX;
+  }
+
+  // Each body seg follows previous
+  for (let i = segs.length - 1; i > 0; i--) {
+    segs[i].x = segs[i-1].x;
+    segs[i].y = segs[i-1].y;
+    segs[i].dir = segs[i-1].dir;
+  }
+}
+
+function fireBullet() {
+  if (state.bullets.length >= 3) return;
+  state.bullets.push({ x: state.player.x, y: state.player.y - CELL() * 0.5 });
+}
+
+function addScore(pts, x, y) {
+  score += pts;
+  document.getElementById('score-display').textContent = score;
+  // floating score
+  const el = document.createElement('div');
+  el.className = 'score-flash';
+  el.textContent = '+' + pts;
+  el.style.left = (canvas.offsetLeft + x - 15) + 'px';
+  el.style.top = (canvas.offsetTop + y - 10) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function gameOver() {
+  gameRunning = false;
+  cancelAnimationFrame(animFrame);
+  const overlay = document.getElementById('overlay');
+  overlay.querySelector('h1').textContent = 'GAME OVER';
+  overlay.querySelector('p').innerHTML = `SCORE: ${score}<br><br>Well played!`;
+  overlay.querySelector('#start-btn').textContent = '▶ PLAY AGAIN';
+  overlay.style.display = 'flex';
+  score = 0; lives = 3;
+}
+
+// --- INPUT ---
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') { e.preventDefault(); fireBullet(); }
+});
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+function holdBtn(id, key) {
+  const btn = document.getElementById(id);
+  const start = () => { keys[key] = true; btn.classList.add('pressed'); };
+  const end = () => { keys[key] = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('touchstart', e => { e.preventDefault(); start(); }, { passive: false });
+  btn.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('mouseup', end);
+  btn.addEventListener('mouseleave', end);
+}
+holdBtn('btn-up', 'up');
+holdBtn('btn-down', 'down');
+holdBtn('btn-left', 'left');
+holdBtn('btn-right', 'right');
+
+const fireBtn = document.getElementById('fire-btn');
+fireBtn.addEventListener('touchstart', e => { e.preventDefault(); keys['fire'] = true; fireBullet(); fireBtn.classList.add('pressed'); }, { passive: false });
+fireBtn.addEventListener('touchend', e => { e.preventDefault(); keys['fire'] = false; fireBtn.classList.remove('pressed'); }, { passive: false });
+fireBtn.addEventListener('mousedown', () => { keys['fire'] = true; fireBullet(); });
+fireBtn.addEventListener('mouseup', () => keys['fire'] = false);
+
+// Swipe/drag to move on canvas
+let touchStartX, touchStartY, lastTouchX, lastTouchY;
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  touchStartX = lastTouchX = e.touches[0].clientX;
+  touchStartY = lastTouchY = e.touches[0].clientY;
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const dx = e.touches[0].clientX - lastTouchX;
+  const dy = e.touches[0].clientY - lastTouchY;
+  lastTouchX = e.touches[0].clientX;
+  lastTouchY = e.touches[0].clientY;
+  const p = state && state.player;
+  if (p) { p.x += dx * 1.5; p.y += dy * 1.5; }
+}, { passive: false });
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('overlay').style.display = 'none';
+  score = 0; lives = 3;
+  initGame(1);
+  gameRunning = true;
+  lastTime = performance.now();
+  animFrame = requestAnimationFrame(update);
+});
+
+window.addEventListener('resize', () => {
+  resize();
+  if (state) {
+    state.player = makePlayer();
+    state.mushrooms = makeMushrooms();
+  }
+});
+</script>
+</body>
+</html>
